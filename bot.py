@@ -214,12 +214,21 @@ async def get_task(message: Message, state: FSMContext) -> None:
     await ask_confirm(message, state)
 
 
+	await message.answer("Спасибо! Заявка принята.",
+						 reply_markup=ReplyKeyboardRemove())
 @dp.message(Lead.confirm, F.text == CONFIRM)
 async def send_lead(message: Message, state: FSMContext, bot: Bot) -> None:
     data = await state.get_data()
     await state.clear()
     username = message.from_user.username or ""
 
+	if ADMIN_ID:
+		await bot.send_message(
+			int(ADMIN_ID),
+			f"Новая заявка\nИмя: {data['name']}\nТелефон: {data['phone']}\n"
+			f"Услуга: {data['service']}\nЗадача: {data['task']}\n"
+			f"Telegram: @{username or 'нет'}",
+		)
     name = data.get("name", "")
     phone = data.get("phone", "")
     service = data.get("service", "")
@@ -250,6 +259,11 @@ async def send_lead(message: Message, state: FSMContext, bot: Bot) -> None:
 
 
 @dp.message()
+async def fallback(message: Message, state: FSMContext):
+	if await state.get_state():
+		await message.answer("Ответьте на вопрос текстом или нажмите кнопку.")
+	else:
+		await message.answer("Чтобы оставить заявку, нажмите /start")
 async def fallback(message: Message, state: FSMContext) -> None:
     if await state.get_state():
         await message.answer("Ответьте на вопрос текстом или нажмите кнопку.")
@@ -257,6 +271,9 @@ async def fallback(message: Message, state: FSMContext) -> None:
         await message.answer("Чтобы оставить заявку, нажмите /start")
 
 
+async def main():
+	logging.basicConfig(level=logging.INFO)
+	await dp.start_polling(Bot(TOKEN))
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     if not TOKEN:
