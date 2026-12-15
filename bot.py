@@ -262,6 +262,7 @@ async def send_lead(message: Message, state: FSMContext, bot: Bot) -> None:
             reply_markup=lead_keyboard(lead_id, "new"),)
 
 @dp.message()
+<<<<<<< HEAD
 async def notify(bot: Bot, user_id, text: str) -> None:
     if user_id is None:
         return
@@ -284,6 +285,22 @@ async def take(callback: CallbackQuery, bot: Bot) -> None:
     await notify(bot, get_user_id(lead_id),
                  "Ваша заявка принята в работу. Скоро свяжемся с вами.")
     await callback.answer("Статус обновлён")
+=======
+async def fallback(message: Message, state: FSMContext) -> None:
+    if await state.get_state():
+        await message.answer("Ответьте на вопрос текстом или нажмите кнопку.")
+    else:
+        await message.answer("Чтобы оставить заявку, нажмите /start")
+
+
+async def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    if not TOKEN:
+        raise ValueError("Не задан BOT_TOKEN в окружении или .env")
+    init_db()
+    bot = Bot(token=TOKEN)
+    await dp.start_polling(bot)
+>>>>>>> origin/main
 
 
 @dp.callback_query(F.data.startswith("close:"))
