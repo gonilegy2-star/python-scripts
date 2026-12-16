@@ -18,21 +18,23 @@ from aiogram.types import (
     KeyboardButton,
     Message,
     ReplyKeyboardMarkup,
-    ReplyKeyboardRemove,
 )
 from dotenv import load_dotenv
 
+# ---------------------------------------------------------------- настройки
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
+# ID группы, куда приходят заявки (отрицательное число, см. команду /id)
 LEADS_CHAT_ID = int(os.getenv("LEADS_CHAT_ID") or 0)
 DB_PATH = "leads.db"
 
-PRODUCTS = ["М500 (ЦЕМ I 42,5Н)", "М400 (ЦЕМ II 32,5Н)"]  
-BAG_KG = 50                                   
-MIN_BAGS, MAX_BAGS = 10, 1000                 
+# --- всё, что относится к бизнесу, меняется здесь ---
+PRODUCTS = ["М500 (ЦЕМ I 42,5Н)", "М400 (ЦЕМ II 32,5Н)"]  # замените на свой ассортимент
+BAG_KG = 50                                   # вес одного мешка, кг
+MIN_BAGS, MAX_BAGS = 10, 1000                 # допустимый объём заказа
 QTY_PRESETS = [10, 20, 50, 100, 200, 500, 1000]
 SAMPLE_INFO = "пробник цемента (небольшой образец)"
-SAMPLE_LIMIT = 1                              
+SAMPLE_LIMIT = 1                              # сколько пробников на одного клиента
 
 FAQ = [
     ("Какой минимальный заказ?",
@@ -209,6 +211,7 @@ def get_published_reviews(limit: int = 5):
         ).fetchall()
 
 
+# ---------------------------------------------------------------- клавиатуры
 def main_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -254,6 +257,7 @@ def faq_list_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+# ---------------------------------------------------------------- вспомогательное
 def normalize_phone(text: str) -> str | None:
     """Возвращает номер в виде +7XXXXXXXXXX или None, если он неправильный."""
     if not re.fullmatch(r"\+?[\d\s()\-]+", text.strip()):
@@ -307,6 +311,7 @@ async def notify(bot: Bot, user_id, text: str) -> None:
         logging.warning("Не удалось уведомить %s: %s", user_id, e)
 
 
+# ---------------------------------------------------------------- шаги анкеты
 async def ask_name(message: Message, state: FSMContext) -> None:
     await state.set_state(Lead.name)
     await message.answer("Как вас зовут?", reply_markup=keyboard(back=False))
@@ -380,6 +385,7 @@ async def begin(message: Message, state: FSMContext, kind: str) -> None:
     await ask_name(message, state)
 
 
+# ---------------------------------------------------------------- команды и меню
 @dp.message(CommandStart())
 async def start(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -432,6 +438,7 @@ async def menu_sample(message: Message, state: FSMContext) -> None:
     await begin(message, state, "sample")
 
 
+# ---------------------------------------------------------------- FAQ
 @dp.message(F.text == BTN_FAQ)
 async def faq_menu(message: Message) -> None:
     await message.answer("Частые вопросы:", reply_markup=faq_list_keyboard())
@@ -452,6 +459,7 @@ async def faq_show(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
+# ---------------------------------------------------------------- отзывы
 @dp.message(F.text == BTN_REVIEWS)
 async def reviews(message: Message) -> None:
     items = get_published_reviews()
@@ -509,6 +517,7 @@ async def review_text(message: Message, state: FSMContext, bot: Bot) -> None:
             logging.exception("Не удалось отправить отзыв в чат менеджеров")
 
 
+# ---------------------------------------------------------------- анкета
 @dp.message(Lead.name, F.text)
 async def get_name(message: Message, state: FSMContext) -> None:
     await state.update_data(name=message.text[:100])
@@ -531,7 +540,7 @@ async def get_phone(message: Message, state: FSMContext) -> None:
 @dp.message(Lead.product, F.text)
 async def get_product(message: Message, state: FSMContext) -> None:
     if message.text not in PRODUCTS:
-        await message.answer("Выберите марку кнопкой ниже.")
+        await message.answer("Выберите марку цемента кнопкой ниже.")
         return
     await state.update_data(product=message.text)
     data = await state.get_data()
@@ -614,6 +623,8 @@ async def send_lead(message: Message, state: FSMContext, bot: Bot) -> None:
         logging.exception("Не удалось отправить заявку №%s в чат менеджеров", lead_id)
 
 
+# ---------------------------------------------------------------- кнопки менеджеров
+# Работают только в чате заявок (LEADS_CHAT_ID).
 @dp.callback_query(F.data.startswith("take:"), F.message.chat.id == LEADS_CHAT_ID)
 async def take(callback: CallbackQuery, bot: Bot) -> None:
     lead_id = int(callback.data.split(":")[1])
@@ -677,6 +688,9 @@ async def review_no(callback: CallbackQuery) -> None:
     await callback.answer("Отклонено")
 
 
+# ---------------------------------------------------------------- запасной обработчик
+# Должен быть ПОСЛЕДНИМ, иначе перехватит все сообщения. Только для личных чатов,
+# чтобы бот не отвечал на каждую реплику в группе менеджеров.
 @dp.message(F.chat.type == "private")
 async def fallback(message: Message, state: FSMContext) -> None:
     if await state.get_state():
