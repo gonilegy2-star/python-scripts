@@ -67,3 +67,9 @@ py main.py
 - aiohttp
 - python-dotenv
 - SQLite3
+
+AI Events Moscow bot
+@BotFather -> /newbot -> получи токен
+(необязательно) токен Timepad: https://dev.timepad.ru/api/
+Запуск: pip install -r requirements.txt export BOT_TOKEN=... # Windows: set BOT_TOKEN=... export TIMEPAD_TOKEN=... # можно пропустить python bot.py
+В Telegram напиши боту /start

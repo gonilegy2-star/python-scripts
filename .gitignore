@@ -216,3 +216,4 @@ __marimo__/
 
 n8n_data/
 .env
+leads.db
